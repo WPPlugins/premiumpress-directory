@@ -101,7 +101,8 @@ final class PremiumPress_Map {
 	/** Pin picker in the Location box. */
 	public function admin_assets(): void {
 		$screen = get_current_screen();
-		if ( ! $screen || 'post' !== $screen->base || PremiumPress_Post_Types::TYPE !== $screen->post_type || ! PremiumPress_Profiles::has_section( 'location' ) || ! self::enabled() ) {
+		$ours = class_exists( 'PremiumPress_Admin_Editor' ) && PremiumPress_Admin_Editor::is_editor();
+		if ( ( ! $ours && ( ! $screen || 'post' !== $screen->base || PremiumPress_Post_Types::TYPE !== $screen->post_type ) ) || ! PremiumPress_Profiles::has_section( 'location' ) || ! self::enabled() ) {
 			return;
 		}
 		wp_enqueue_style( 'premiumpress-leaflet' );

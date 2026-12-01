@@ -4,10 +4,8 @@
  * themes do: a profile sets the labels, the listing fields, which sections apply
  * and which theme the Upgrade screen points to.
  *
- * The chosen profile lives in the theme's own option (`ppt_theme`) with the
- * theme's keys, so a site that upgrades opens the matching theme in the same
- * niche. Field keys and option values also match the theme's, so field data
- * carries over unchanged.
+ * The chosen site type and field data are stored in the same format as the
+ * PremiumPress themes, so a site that upgrades keeps them.
  *
  * Only released profiles are enabled (filter `premiumpress_enabled_profiles`).
  *
@@ -193,7 +191,8 @@ final class PremiumPress_Profiles {
 
 	/** @return array<string, array<string, mixed>> */
 	public static function fields(): array {
-		return (array) self::current()['fields'];
+		// The owner's list from Custom Fields once saved, else the site type's own.
+		return class_exists( 'PremiumPress_Fields' ) ? PremiumPress_Fields::active() : (array) self::current()['fields'];
 	}
 
 	/**
@@ -207,6 +206,10 @@ final class PremiumPress_Profiles {
 		$all = self::all();
 		foreach ( self::enabled() as $key ) {
 			$out += (array) $all[ $key ]['fields'];
+		}
+		// Fields the owner added on Custom Fields.
+		if ( class_exists( 'PremiumPress_Fields' ) ) {
+			$out += PremiumPress_Fields::active();
 		}
 		return $out;
 	}
@@ -236,8 +239,12 @@ final class PremiumPress_Profiles {
 	 */
 	public static function display_value( array $field, string $value ): string {
 		$value = trim( $value );
-		if ( '' === $value ) {
+		if ( '' === $value || 'title' === ( $field['type'] ?? '' ) ) {
 			return '';
+		}
+		if ( 'date' === ( $field['type'] ?? '' ) && preg_match( '/^\d{4}-\d{2}-\d{2}$/', $value ) ) {
+			$ts = strtotime( $value . ' 12:00:00' );
+			return $ts ? wp_date( (string) get_option( 'date_format' ), $ts ) : $value;
 		}
 		if ( ! empty( $field['money'] ) && is_numeric( $value ) ) {
 			$n = (float) $value;

@@ -1113,3 +1113,340 @@ a.ppd-button {
 	font-size: 0.85rem;
 	font-weight: 600;
 }
+
+/* Category, location and tag pages on classic themes */
+.ppd-archive { box-sizing: border-box; max-width: 1200px; margin: 0 auto; padding: 32px 20px 56px; }
+.ppd-archive__head { margin-bottom: 20px; }
+.ppd-archive__title { margin: 0 0 8px; }
+.ppd-archive__desc { color: inherit; opacity: .8; max-width: 720px; }
+
+/* ---- Listing page (the Directory theme's layout) ---- */
+
+.ppd-single__top {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px 16px;
+	padding-bottom: 14px;
+	margin-bottom: 20px;
+	border-bottom: 1px solid var(--ppd-line);
+	font-size: 0.85rem;
+}
+
+.ppd-crumbs {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	color: var(--ppd-muted);
+	min-width: 0;
+}
+
+.ppd-crumbs a {
+	color: inherit;
+	text-decoration: none;
+}
+
+.ppd-crumbs a:hover {
+	text-decoration: underline;
+}
+
+.ppd-crumbs [aria-current] {
+	color: var(--ppd-text);
+	font-weight: 600;
+}
+
+.ppd-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+
+.ppd-action {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	height: 34px;
+	padding: 0 12px;
+	border: 1px solid var(--ppd-line);
+	border-radius: 8px;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	font-size: 0.85rem;
+	font-weight: 600;
+	text-decoration: none;
+	cursor: pointer;
+}
+
+.ppd-action:hover,
+.ppd-action:focus-visible {
+	border-color: currentColor;
+}
+
+.ppd-actions .ppd-fav {
+	width: 34px;
+	height: 34px;
+}
+
+.ppd-actions .ppd-fav svg {
+	width: 16px;
+	height: 16px;
+}
+
+.ppd-single__layout {
+	display: grid;
+	gap: 0 32px;
+	grid-template-columns: minmax(0, 1fr);
+}
+
+@container (min-width: 860px) {
+	.ppd-single__layout {
+		grid-template-columns: minmax(0, 1fr) 320px;
+		grid-template-rows: auto auto 1fr;
+	}
+	.ppd-single__hero,
+	.ppd-single__head,
+	.ppd-single__body {
+		grid-column: 1;
+	}
+	.ppd-single__side {
+		grid-column: 2;
+		grid-row: 1 / span 3;
+		position: sticky;
+		top: 24px;
+		align-self: start;
+	}
+}
+
+.ppd-single__hero {
+	margin: 0 0 16px;
+	border-radius: var(--ppd-radius);
+	overflow: hidden;
+	aspect-ratio: 16 / 10;
+	background: var(--ppd-soft);
+}
+
+.ppd-single__hero img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.ppd-single__head .ppd-gallery {
+	grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+	margin-bottom: 18px;
+}
+
+.ppd-single .ppd-single__title {
+	margin: 6px 0 8px;
+	font-size: clamp(1.7rem, 3.2vw, 2.3rem);
+	line-height: 1.15;
+}
+
+.ppd-single__meta {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 16px;
+	list-style: none;
+	margin: 0 0 24px;
+	padding: 0;
+	font-size: 0.88rem;
+}
+
+.ppd-single__meta li {
+	margin: 0;
+}
+
+.ppd-single__meta a {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	color: inherit;
+	font-weight: 600;
+	text-decoration: none;
+}
+
+.ppd-single__meta a:hover {
+	text-decoration: underline;
+}
+
+.ppd-single__rating svg {
+	color: #f59e0b;
+}
+
+.ppd-single__date {
+	color: var(--ppd-muted);
+}
+
+/* Contact card on the right */
+.ppd-single__side {
+	margin-bottom: 28px;
+}
+
+.ppd-sidecard {
+	display: grid;
+	gap: 14px;
+	padding: 14px;
+	border: 1px solid var(--ppd-line);
+	border-radius: 14px;
+	background: var(--ppd-soft);
+}
+
+.ppd-sidecard .ppd-map--single {
+	height: 200px;
+}
+
+.ppd-sidecard__rows {
+	display: grid;
+	gap: 10px;
+	list-style: none;
+	margin: 0;
+	padding: 0 4px;
+	font-size: 0.9rem;
+}
+
+.ppd-sidecard__rows li {
+	display: flex;
+	align-items: flex-start;
+	gap: 10px;
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
+.ppd-sidecard__rows svg {
+	flex: 0 0 16px;
+	margin-top: 3px;
+	color: var(--ppd-muted);
+}
+
+.ppd-sidecard__rows a {
+	color: inherit;
+}
+
+.ppd-sidecard__buttons {
+	display: grid;
+	gap: 8px;
+}
+
+.ppd .ppd-button--block {
+	display: flex;
+	width: 100%;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	min-height: 44px;
+	border-radius: 999px;
+	font-size: 0.95rem;
+	line-height: 1.2;
+}
+
+.ppd-sidecard .ppd-button--ghost {
+	background: var(--wp--preset--color--base, #fff);
+}
+
+/* Numbered sections: 01 Overview, 02 Details... (numbers follow what is shown) */
+.ppd-single__body {
+	counter-reset: ppdsec;
+	min-width: 0;
+}
+
+.ppd-sec {
+	margin: 0 0 28px;
+}
+
+.ppd-sec__title,
+.ppd-single .ppd-reviews > .ppd-section-title {
+	counter-increment: ppdsec;
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin: 0 0 12px;
+	font-size: 1.1rem;
+	line-height: 1.3;
+}
+
+.ppd-sec__title::before,
+.ppd-single .ppd-reviews > .ppd-section-title::before {
+	content: counter(ppdsec, decimal-leading-zero);
+	display: inline-grid;
+	place-items: center;
+	min-width: 28px;
+	height: 20px;
+	padding: 0 4px;
+	border: 1px solid var(--ppd-line);
+	border-radius: 5px;
+	font-size: 0.7rem;
+	font-weight: 600;
+	color: var(--ppd-muted);
+}
+
+.ppd-sec__box {
+	padding: 18px 20px;
+	border: 1px solid var(--ppd-line);
+	border-radius: var(--ppd-radius);
+	background: var(--ppd-soft);
+}
+
+.ppd-single__content > :first-child {
+	margin-top: 0;
+}
+
+.ppd-single__content > :last-child {
+	margin-bottom: 0;
+}
+
+.ppd-facts {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+	gap: 10px;
+	margin: 0;
+}
+
+.ppd-fact {
+	padding: 14px 16px;
+	border: 1px solid var(--ppd-line);
+	border-radius: var(--ppd-radius);
+	background: var(--ppd-soft);
+}
+
+.ppd-fact dt {
+	margin: 0 0 4px;
+	font-size: 0.75rem;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	color: var(--ppd-muted);
+}
+
+.ppd-fact dd {
+	margin: 0;
+	font-weight: 600;
+}
+
+.ppd-single .ppd-reviews {
+	margin: 0 0 28px;
+}
+
+.ppd-single .ppd-single__body > .ppd-card-box {
+	margin: 0 0 20px;
+}
+
+.ppd-single .ppd-single__body #ppd-contact .ppd-form {
+	max-width: 560px;
+}
+
+/* Related listings */
+.ppd-related {
+	margin-top: 40px;
+	padding-top: 28px;
+	border-top: 1px solid var(--ppd-line);
+}
+
+.ppd-related__title {
+	margin: 0 0 18px;
+	font-size: 1.35rem;
+}

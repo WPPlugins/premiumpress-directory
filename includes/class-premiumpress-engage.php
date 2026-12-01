@@ -3,14 +3,9 @@
  * Visitor engagement on listings: star reviews, favourites, "report this" and a
  * contact-the-owner form.
  *
- * Storage matches the PremiumPress themes:
- * - reviews: comments of type `review` with comment meta `rating` (1–5); the
- *   approved average is kept in the listing's `rating` post meta
- * - favourites: user meta `ppt_favorites`, an array of ids, newest first
- * - reports: comments of type and status `ppt_report` (never shown publicly)
- * - owner replies: one child comment of type `review_reply` under a review, written
- *   by the listing's owner or an admin; it never counts towards the rating
- * Contact messages are emailed, not stored.
+ * Reviews and owner replies are comments (a reply never counts towards the
+ * rating), favourites are kept on the member's profile, and reports are private
+ * comments that are never shown publicly. Contact messages are emailed, not stored.
  *
  * The forms work without JavaScript (normal POST, then back to the listing with
  * a message); engage.js only adds the one-tap favourite toggle.
@@ -34,6 +29,8 @@ final class PremiumPress_Engage {
 	const A_FAV         = 'premiumpress_fav';
 	const REPORTS_PAGE  = 'premiumpress-reports';
 	const HOURLY_LIMIT  = 5;
+	/** Contact messages one listing can receive per hour. */
+	const LISTING_LIMIT = 10;
 
 	public function register(): void {
 		foreach ( array( self::A_REVIEW, self::A_REPORT, self::A_CONTACT ) as $action ) {
@@ -344,6 +341,11 @@ final class PremiumPress_Engage {
 		if ( ! PremiumPress_Settings::get()['emails'] || ! is_email( $to ) || (int) $review->user_id === get_current_user_id() ) {
 			return;
 		}
+		// One email per review, however often a reply is removed and posted again.
+		if ( get_comment_meta( (int) $review->comment_ID, '_ppd_reply_mailed', true ) ) {
+			return;
+		}
+		update_comment_meta( (int) $review->comment_ID, '_ppd_reply_mailed', 1 );
 		$title = html_entity_decode( get_the_title( $post_id ), ENT_QUOTES, 'UTF-8' );
 		$site  = html_entity_decode( (string) get_bloginfo( 'name' ), ENT_QUOTES, 'UTF-8' );
 		wp_mail(
@@ -458,28 +460,47 @@ final class PremiumPress_Engage {
 			self::back( $back, 'rating', 'reviews' );
 		}
 
-		// Follows Settings ▸ Discussion: "Comment must be manually approved".
-		$approved = get_option( 'comment_moderation' ) && ! current_user_can( 'moderate_comments' ) ? 0 : 1;
-		$cid      = wp_insert_comment(
-			array(
-				'comment_post_ID'      => $id,
-				'comment_content'      => $text,
-				'comment_type'         => self::REVIEW_TYPE,
-				'comment_approved'     => $approved,
-				'comment_author'       => $user->display_name,
-				'comment_author_email' => $user->user_email,
-				'user_id'              => (int) $user->ID,
-				'comment_meta'         => array( 'rating' => $rating ),
-			)
+		$data = array(
+			'comment_post_ID'      => $id,
+			'comment_content'      => $text,
+			'comment_type'         => self::REVIEW_TYPE,
+			'comment_author'       => $user->display_name,
+			'comment_author_email' => $user->user_email,
+			'comment_author_url'   => '',
+			'comment_author_IP'    => isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '',
+			'comment_agent'        => isset( $_SERVER['HTTP_USER_AGENT'] ) ? substr( sanitize_text_field( wp_unslash( $_SERVER['HTTP_USER_AGENT'] ) ), 0, 254 ) : '',
+			'comment_date'         => current_time( 'mysql' ),
+			'comment_date_gmt'     => current_time( 'mysql', true ),
+			'comment_parent'       => 0,
+			'user_id'              => (int) $user->ID,
 		);
+		// WordPress's own comment checks: flood limit, duplicates, the disallowed words
+		// list, link limits, and spam filters such as Akismet.
+		// The "previously approved comment" rule is left out: approval follows the
+		// "must be manually approved" setting below, as it always has for reviews.
+		$data = (array) apply_filters( 'preprocess_comment', $data ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WordPress's own comment filter, run as wp_new_comment() does.
+		add_filter( 'pre_option_comment_previously_approved', '__return_zero' );
+		$allowed = wp_allow_comment( $data, true );
+		remove_filter( 'pre_option_comment_previously_approved', '__return_zero' );
+		if ( is_wp_error( $allowed ) ) {
+			self::back( $back, 'comment_duplicate' === $allowed->get_error_code() ? 'twice' : 'slow', 'reviews' );
+		}
+		// Follows Settings ▸ Discussion: "Comment must be manually approved".
+		$approved = $allowed;
+		if ( 1 === (int) $approved && get_option( 'comment_moderation' ) && ! current_user_can( 'moderate_comments' ) ) {
+			$approved = 0;
+		}
+		$data['comment_approved'] = $approved;
+		$data['comment_meta']     = array( 'rating' => $rating );
+		$cid                      = wp_insert_comment( wp_slash( $data ) );
 		if ( ! $cid ) {
 			self::back( $back, 'failed', 'reviews' );
 		}
-		if ( ! $approved ) {
+		if ( 0 === (int) $approved && '0' === (string) $approved ) {
 			wp_notify_moderator( $cid );
 		}
 		self::sync_rating( $id );
-		self::back( $back, $approved ? 'reviewed' : 'review_pending', 'reviews' );
+		self::back( $back, 1 === (int) $approved && '1' === (string) $approved ? 'reviewed' : 'review_pending', 'reviews' );
 	}
 
 	/** @return array<string, string> */
@@ -504,9 +525,13 @@ final class PremiumPress_Engage {
 
 	/** Allow at most HOURLY_LIMIT of an action per person per hour. */
 	private static function over_limit( string $kind ): bool {
-		$key   = 'premiumpress_rl_' . $kind . '_' . md5( self::who() );
+		return self::over_key( 'premiumpress_rl_' . $kind . '_' . md5( self::who() ), self::HOURLY_LIMIT );
+	}
+
+	/** Count one use of $key this hour; true once $max is reached. */
+	private static function over_key( string $key, int $max ): bool {
 		$count = (int) get_transient( $key );
-		if ( $count >= self::HOURLY_LIMIT ) {
+		if ( $count >= $max ) {
 			return true;
 		}
 		set_transient( $key, $count + 1, HOUR_IN_SECONDS );
@@ -554,13 +579,19 @@ final class PremiumPress_Engage {
 		self::back( $back, 'reported', 'report' );
 	}
 
-	/** Where contact messages for a listing go: its own email, else its owner's. */
+	/**
+	 * Where contact messages for a listing go. Listings run by the site's own team
+	 * use the listing's email; a member's listing goes to the member's account email,
+	 * so the form can only ever reach a real, signed-up person.
+	 */
 	public static function contact_email( int $id ): string {
-		$email = (string) get_post_meta( $id, 'email', true );
-		if ( ! is_email( $email ) ) {
-			$owner = get_userdata( (int) get_post_field( 'post_author', $id ) );
-			$email = $owner ? (string) $owner->user_email : '';
+		$author = (int) get_post_field( 'post_author', $id );
+		$owner  = $author ? get_userdata( $author ) : false;
+		$listed = (string) get_post_meta( $id, 'email', true );
+		if ( ( ! $owner || user_can( $owner, 'edit_others_posts' ) ) && is_email( $listed ) ) {
+			return $listed;
 		}
+		$email = $owner ? (string) $owner->user_email : '';
 		return is_email( $email ) ? $email : '';
 	}
 
@@ -570,13 +601,14 @@ final class PremiumPress_Engage {
 		if ( '' === $to || ! PremiumPress_Profiles::has_section( 'contact' ) ) {
 			self::back( $back, 'failed', 'contact' );
 		}
-		$name    = isset( $in['ppd_name'] ) ? sanitize_text_field( (string) $in['ppd_name'] ) : '';
+		$name    = isset( $in['ppd_name'] ) ? mb_substr( sanitize_text_field( (string) $in['ppd_name'] ), 0, 100 ) : '';
 		$from    = isset( $in['ppd_email'] ) ? sanitize_email( (string) $in['ppd_email'] ) : '';
-		$message = isset( $in['ppd_message'] ) ? sanitize_textarea_field( (string) $in['ppd_message'] ) : '';
+		$message = isset( $in['ppd_message'] ) ? mb_substr( sanitize_textarea_field( (string) $in['ppd_message'] ), 0, 3000 ) : '';
 		if ( '' === $name || ! is_email( $from ) || strlen( $message ) < 10 ) {
 			self::back( $back, 'contact_missing', 'contact' );
 		}
-		if ( self::over_limit( 'contact' ) ) {
+		// A few per visitor, and a few per listing, each hour.
+		if ( self::over_limit( 'contact' ) || self::over_key( 'premiumpress_rl_contact_item_' . $id, self::LISTING_LIMIT ) ) {
 			self::back( $back, 'slow', 'contact' );
 		}
 		$site = html_entity_decode( (string) get_bloginfo( 'name' ), ENT_QUOTES, 'UTF-8' );
@@ -697,6 +729,18 @@ final class PremiumPress_Engage {
 		add_submenu_page( 'edit.php?post_type=' . PremiumPress_Post_Types::TYPE, __( 'Reports', 'premiumpress-directory' ), $label, 'moderate_comments', self::REPORTS_PAGE, array( $this, 'render_reports' ) );
 	}
 
+	/** Link that dismisses one report; with $offline it also takes the listing offline. */
+	private static function report_url( int $id, bool $offline = false ): string {
+		$args = array(
+			'action' => 'premiumpress_report_dismiss',
+			'id'     => $id,
+		);
+		if ( $offline ) {
+			$args['offline'] = 1;
+		}
+		return wp_nonce_url( add_query_arg( $args, admin_url( 'admin-post.php' ) ), 'premiumpress_report_dismiss_' . $id );
+	}
+
 	public function render_reports(): void {
 		if ( ! current_user_can( 'moderate_comments' ) ) {
 			return;
@@ -708,29 +752,75 @@ final class PremiumPress_Engage {
 				'number' => 200,
 			)
 		);
-		echo '<div class="wrap"><h1>' . esc_html__( 'Reports', 'premiumpress-directory' ) . '</h1>';
-		echo '<p>' . esc_html__( 'Things visitors have flagged. Fix or remove the item, then dismiss the report.', 'premiumpress-directory' ) . '</p>';
+		$n = count( $reports );
+		PremiumPress_Admin_UI::open( 'reports', __( 'Reports', 'premiumpress-directory' ), __( 'Listings visitors have told you about.', 'premiumpress-directory' ) );
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- display only.
+		$msg = isset( $_GET['ppd_msg'] ) ? sanitize_key( wp_unslash( $_GET['ppd_msg'] ) ) : '';
+		if ( 'dismissed' === $msg ) {
+			echo '<div class="ppd-a-note ppd-a-note--ok">' . esc_html__( 'Report dismissed. The listing stays as it is.', 'premiumpress-directory' ) . '</div>';
+		} elseif ( 'offline' === $msg ) {
+			echo '<div class="ppd-a-note ppd-a-note--ok">' . esc_html__( 'The listing is now offline (saved as a draft) and the report is closed. You can put it back live from Listings.', 'premiumpress-directory' ) . '</div>';
+		}
 		if ( ! $reports ) {
-			echo '<p><em>' . esc_html__( 'No open reports.', 'premiumpress-directory' ) . '</em></p></div>';
+			echo '<section class="ppd-a-card"><div class="ppd-a-empty ppd-a-empty--big"><span class="ppd-a-empty-ic">';
+			PremiumPress_Admin_UI::e_icon( 'checkc', 22 );
+			echo '</span><strong>' . esc_html__( 'All clear', 'premiumpress-directory' ) . '</strong><span>' . esc_html__( 'No visitor has reported anything. When someone uses "Report this" on a listing, it shows up here and you get an email.', 'premiumpress-directory' ) . '</span></div></section>';
+			PremiumPress_Admin_UI::close();
 			return;
 		}
-		echo '<table class="widefat striped"><thead><tr><th>' . esc_html__( 'Item', 'premiumpress-directory' ) . '</th><th>' . esc_html__( 'Report', 'premiumpress-directory' ) . '</th><th>' . esc_html__( 'From', 'premiumpress-directory' ) . '</th><th>' . esc_html__( 'Date', 'premiumpress-directory' ) . '</th><th></th></tr></thead><tbody>';
+		/* translators: %d: number of open reports */
+		echo '<p class="ppd-rp-lead">' . esc_html( sprintf( _n( '%d report to look at.', '%d reports to look at.', $n, 'premiumpress-directory' ), $n ) ) . ' ' . esc_html__( 'Check the listing, then either take it offline or dismiss the report if nothing needs changing.', 'premiumpress-directory' ) . '</p>';
+
+		$tones   = array(
+			'spam'      => 'red',
+			'offensive' => 'red',
+			'wrong'     => 'orange',
+			'closed'    => 'grey',
+			'other'     => 'blue',
+		);
+		$reasons = self::report_reasons();
+		echo '<section class="ppd-a-card ppd-rp-list">';
 		foreach ( $reports as $r ) {
-			$pid = (int) $r->comment_post_ID;
-			printf(
-				'<tr><td><a href="%1$s">%2$s</a> &middot; <a href="%3$s">%4$s</a></td><td>%5$s</td><td>%6$s</td><td>%7$s</td><td><a class="button" href="%8$s">%9$s</a></td></tr>',
-				esc_url( (string) get_edit_post_link( $pid ) ),
-				esc_html( get_the_title( $pid ) ),
-				esc_url( (string) get_permalink( $pid ) ),
-				esc_html__( 'View', 'premiumpress-directory' ),
-				nl2br( esc_html( $r->comment_content ) ),
-				esc_html( $r->comment_author ),
-				esc_html( mysql2date( (string) get_option( 'date_format' ), $r->comment_date ) ),
-				esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=premiumpress_report_dismiss&id=' . (int) $r->comment_ID ), 'premiumpress_report_dismiss_' . (int) $r->comment_ID ) ),
-				esc_html__( 'Dismiss', 'premiumpress-directory' )
-			);
+			$pid    = (int) $r->comment_post_ID;
+			$parts  = preg_split( "/\r?\n\r?\n/", trim( (string) $r->comment_content ), 2 );
+			$label  = (string) ( $parts[0] ?? '' );
+			$note   = trim( (string) ( $parts[1] ?? '' ) );
+			$reason = (string) array_search( $label, $reasons, true );
+			$img    = PremiumPress_Listing::primary_image_id( $pid );
+			$live   = 'publish' === get_post_status( $pid );
+			echo '<article class="ppd-rp">';
+			echo '<a class="ppd-rp-thumb" href="' . esc_url( PremiumPress_Admin_Editor::url( $pid ) ) . '">';
+			if ( $img ) {
+				echo wp_get_attachment_image( $img, 'thumbnail', false, array( 'alt' => '' ) );
+			} else {
+				echo '<span>' . esc_html( PremiumPress_Admin_UI::initials( get_the_title( $pid ) ) ) . '</span>';
+			}
+			echo '</a><div class="ppd-rp-main"><div class="ppd-rp-head"><a class="ppd-rp-title" href="' . esc_url( PremiumPress_Admin_Editor::url( $pid ) ) . '">' . esc_html( get_the_title( $pid ) ) . '</a>';
+			echo PremiumPress_Admin_UI::pill( '' !== $label ? $label : __( 'Reported', 'premiumpress-directory' ), $tones[ $reason ] ?? 'blue' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in pill().
+			if ( ! $live ) {
+				echo PremiumPress_Admin_UI::pill( __( 'Offline', 'premiumpress-directory' ), 'grey' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in pill().
+			}
+			echo '</div>';
+			if ( '' !== $note ) {
+				echo '<blockquote class="ppd-rp-note">' . nl2br( esc_html( $note ) ) . '</blockquote>';
+			} else {
+				echo '<p class="ppd-rp-none">' . esc_html__( 'No extra details were given.', 'premiumpress-directory' ) . '</p>';
+			}
+			/* translators: 1: who sent it, 2: how long ago */
+			echo '<p class="ppd-rp-meta">' . esc_html( sprintf( __( 'Sent by %1$s, %2$s ago', 'premiumpress-directory' ), $r->comment_author, human_time_diff( (int) strtotime( $r->comment_date_gmt . ' UTC' ) ) ) ) . '</p></div>';
+			echo '<div class="ppd-rp-actions">';
+			if ( $live ) {
+				echo '<a class="ppd-a-btn" href="' . esc_url( (string) get_permalink( $pid ) ) . '" target="_blank" rel="noopener">' . esc_html__( 'View listing', 'premiumpress-directory' ) . '</a>';
+			}
+			echo '<a class="ppd-a-btn" href="' . esc_url( PremiumPress_Admin_Editor::url( $pid ) ) . '">' . esc_html__( 'Edit listing', 'premiumpress-directory' ) . '</a>';
+			if ( $live && current_user_can( 'edit_post', $pid ) ) {
+				echo '<a class="ppd-a-btn ppd-a-btn--danger" href="' . esc_url( self::report_url( (int) $r->comment_ID, true ) ) . '" data-ppd-confirm="' . esc_attr( sprintf( /* translators: %s: listing title */ __( 'Take "%s" offline? It is saved as a draft, so you can put it back later.', 'premiumpress-directory' ), get_the_title( $pid ) ) ) . '">' . esc_html__( 'Take offline', 'premiumpress-directory' ) . '</a>';
+			}
+			echo '<a class="ppd-a-btn ppd-a-btn--primary" href="' . esc_url( self::report_url( (int) $r->comment_ID ) ) . '">' . esc_html__( 'Dismiss', 'premiumpress-directory' ) . '</a>';
+			echo '</div></article>';
 		}
-		echo '</tbody></table></div>';
+		echo '</section>';
+		PremiumPress_Admin_UI::close();
 	}
 
 	public function dismiss_report(): void {
@@ -738,10 +828,24 @@ final class PremiumPress_Engage {
 		check_admin_referer( 'premiumpress_report_dismiss_' . $id );
 		$c = get_comment( $id );
 		if ( ! current_user_can( 'moderate_comments' ) || ! $c || self::REPORT_TYPE !== $c->comment_type ) {
-			wp_die( esc_html__( 'You are not allowed to do that.', 'premiumpress-directory' ) );
+			wp_die( esc_html__( 'You are not allowed to do that.', 'premiumpress-directory' ), '', array( 'response' => 403 ) );
+		}
+		$msg = 'dismissed';
+		if ( ! empty( $_GET['offline'] ) ) {
+			$pid = (int) $c->comment_post_ID;
+			if ( ! current_user_can( 'edit_post', $pid ) || PremiumPress_Post_Types::TYPE !== get_post_type( $pid ) ) {
+				wp_die( esc_html__( 'You are not allowed to do that.', 'premiumpress-directory' ), '', array( 'response' => 403 ) );
+			}
+			wp_update_post(
+				array(
+					'ID'          => $pid,
+					'post_status' => 'draft',
+				)
+			);
+			$msg = 'offline';
 		}
 		wp_delete_comment( $id, true );
-		wp_safe_redirect( admin_url( 'edit.php?post_type=' . PremiumPress_Post_Types::TYPE . '&page=' . self::REPORTS_PAGE ) );
+		wp_safe_redirect( admin_url( 'edit.php?post_type=' . PremiumPress_Post_Types::TYPE . '&page=' . self::REPORTS_PAGE . '&ppd_msg=' . $msg ) );
 		exit;
 	}
 }

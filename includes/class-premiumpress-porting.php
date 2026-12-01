@@ -3,9 +3,8 @@
  * Import / Export: listings to and from a CSV file, and the shared writer the
  * "switch from another plugin" importers use.
  *
- * The CSV columns use the same headers as the PremiumPress themes' import screen
- * (SKU, Title, Categories, Images, Phone, … Monday hours), so a file exported here
- * imports into a theme and the other way round. Lists inside a cell are separated
+ * The CSV columns are plain names (SKU, Title, Categories, Images, Phone, …
+ * Monday hours), so a file exported here can be imported again. Lists inside a cell are separated
  * by "|"; a sub-category is written "Parent > Child".
  *
  * Importing: a row whose SKU matches a listing updates it, and a blank cell leaves
@@ -1150,6 +1149,33 @@ final class PremiumPress_Porting {
 		);
 	}
 
+	/** Only ordinary public http(s) addresses: never this server, a private network or a reserved range. */
+	private static function public_url( string $url ): bool {
+		$parts = wp_parse_url( $url );
+		if ( ! is_array( $parts ) || empty( $parts['host'] ) || ! in_array( strtolower( (string) ( $parts['scheme'] ?? '' ) ), array( 'http', 'https' ), true ) ) {
+			return false;
+		}
+		$host = trim( (string) $parts['host'], '[]' );
+		$ips  = filter_var( $host, FILTER_VALIDATE_IP ) ? array( $host ) : (array) gethostbynamel( $host );
+		if ( function_exists( 'dns_get_record' ) && ! filter_var( $host, FILTER_VALIDATE_IP ) ) {
+			foreach ( (array) @dns_get_record( $host, DNS_AAAA ) as $rec ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- a missing record is not an error.
+				if ( ! empty( $rec['ipv6'] ) ) {
+					$ips[] = $rec['ipv6'];
+				}
+			}
+		}
+		$ips = array_filter( $ips );
+		if ( ! $ips ) {
+			return false;
+		}
+		foreach ( $ips as $ip ) {
+			if ( ! filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE ) ) {
+				return false;
+			}
+		}
+		return true;
+	}
+
 	/**
 	 * Download one image into the Media Library, attached to a listing. Works for image
 	 * addresses without a file ending (many photo services): the type is read from the file itself.
@@ -1157,6 +1183,9 @@ final class PremiumPress_Porting {
 	 * @return int|WP_Error attachment id
 	 */
 	private static function fetch_image( string $url, int $pid ) {
+		if ( ! self::public_url( $url ) ) {
+			return new WP_Error( 'ppd_bad_url', __( 'Not a public web address.', 'premiumpress-directory' ) );
+		}
 		$tmp = download_url( $url, 20 );
 		if ( is_wp_error( $tmp ) ) {
 			return $tmp;
@@ -1321,7 +1350,9 @@ final class PremiumPress_Porting {
 			return;
 		}
 		$post_url = admin_url( 'admin-post.php' );
-		echo '<div class="wrap ppd-porting"><h1>' . esc_html__( 'Import / Export', 'premiumpress-directory' ) . '</h1>';
+		PremiumPress_Admin_UI::open( 'listings', __( 'Import / Export', 'premiumpress-directory' ), __( 'Download your listings as a spreadsheet, or add many at once from one.', 'premiumpress-directory' ) );
+		PremiumPress_Admin_UI::crumb();
+		echo '<div class="ppd-porting">';
 
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- display only.
 		if ( isset( $_GET['ppd_report'] ) ) {
@@ -1357,24 +1388,37 @@ final class PremiumPress_Porting {
 			delete_option( self::FAILED_PHOTOS );
 		}
 
-		// Switch from another plugin.
+		// Move from another plugin (only shown when one has listings on this site).
 		PremiumPress_Switch::render_section();
 
-		echo '<h2>' . esc_html__( 'Export', 'premiumpress-directory' ) . '</h2>';
-		echo '<p>' . esc_html__( 'Download every listing as a CSV file you can open in Excel, Numbers or Google Sheets. Edit it and import it back to update your listings; the SKU column keeps each row tied to its listing. The file also imports into a PremiumPress theme.', 'premiumpress-directory' ) . '</p>';
+		$count = (int) wp_count_posts( PremiumPress_Post_Types::TYPE )->publish;
+		echo '<div class="ppd-a-twocards"><section class="ppd-a-card ppd-a-pad ppd-port-card"><span class="ppd-port-ic">';
+		PremiumPress_Admin_UI::e_icon( 'download', 22 );
+		echo '</span><h2 class="ppd-a-h2">' . esc_html__( 'Download your listings', 'premiumpress-directory' ) . '</h2>';
+		/* translators: %d: number of listings */
+		echo '<p>' . esc_html( sprintf( _n( 'Save your %d listing as a spreadsheet you can open in Excel or Google Sheets.', 'Save all %d listings as a spreadsheet you can open in Excel or Google Sheets.', $count, 'premiumpress-directory' ), $count ) ) . '</p>';
+		echo '<ul class="ppd-port-uses"><li>' . esc_html__( 'Keep a copy as a backup.', 'premiumpress-directory' ) . '</li><li>' . esc_html__( 'Change lots of listings at once, then add the file back on the right to update them.', 'premiumpress-directory' ) . '</li><li>' . esc_html__( 'Move them into a PremiumPress theme later.', 'premiumpress-directory' ) . '</li></ul>';
 		echo '<form method="post" action="' . esc_url( $post_url ) . '"><input type="hidden" name="action" value="' . esc_attr( self::A_EXPORT ) . '">';
 		wp_nonce_field( self::A_EXPORT );
-		echo '<p><button type="submit" class="button">' . esc_html__( 'Download CSV', 'premiumpress-directory' ) . '</button></p></form>';
+		echo '<button type="submit" class="ppd-a-btn ppd-a-btn--primary">';
+		PremiumPress_Admin_UI::e_icon( 'download', 16 );
+		echo ' ' . esc_html__( 'Download spreadsheet', 'premiumpress-directory' ) . '</button></form></section>';
 
-		echo '<h2>' . esc_html__( 'Import', 'premiumpress-directory' ) . '</h2>';
-		echo '<p>' . esc_html__( 'Add or update listings from a CSV file. The first row must name the columns; only "Title" is required. Rows with an SKU from an export update that listing, and empty cells leave its details as they are. Other rows become new, published listings.', 'premiumpress-directory' ) . '</p>';
-		echo '<p>' . esc_html__( 'Photos: put the images\' web addresses in an "Images" column, separated by |. They are downloaded into your Media Library after the import.', 'premiumpress-directory' ) . '</p>';
-		echo '<details class="ppd-columns"><summary>' . esc_html__( 'Columns you can use', 'premiumpress-directory' ) . '</summary><p><code>' . esc_html( implode( ', ', self::columns() ) ) . '</code></p><p>' . esc_html__( 'Opening hours: one column per day ("Monday hours": 09:00-17:00, 9am-5pm, Closed, Open 24 hours), or one "Opening hours" column for the week (Mon-Fri 9:00-17:00; Sat 10-4; Sun closed). Categories and locations: separate several with |, and write a sub-category as Parent > Child.', 'premiumpress-directory' ) . '</p></details>';
+		echo '<section class="ppd-a-card ppd-a-pad ppd-port-card"><span class="ppd-port-ic">';
+		PremiumPress_Admin_UI::e_icon( 'upload', 22 );
+		echo '</span><h2 class="ppd-a-h2">' . esc_html__( 'Add listings from a spreadsheet', 'premiumpress-directory' ) . '</h2>';
+		echo '<ol class="ppd-port-steps"><li>' . esc_html__( 'Make a spreadsheet with one listing on each row. Put the column names in the first row; only "Title" is needed.', 'premiumpress-directory' ) . '</li>';
+		echo '<li>' . esc_html__( 'Save it as a CSV file (in Excel: File, Save as, CSV).', 'premiumpress-directory' ) . '</li>';
+		echo '<li>' . esc_html__( 'Choose the file below and click Upload. New rows become new listings; rows from a downloaded file update their listing.', 'premiumpress-directory' ) . '</li></ol>';
+		echo '<details class="ppd-columns"><summary>' . esc_html__( 'Columns you can use', 'premiumpress-directory' ) . '</summary><p>' . esc_html__( 'Photos: put the pictures\' web addresses in an "Images" column, separated by |. They are copied into your Media Library after the upload.', 'premiumpress-directory' ) . '</p><p><code>' . esc_html( implode( ', ', self::columns() ) ) . '</code></p><p>' . esc_html__( 'Opening hours: one column per day ("Monday hours": 09:00-17:00, 9am-5pm, Closed, Open 24 hours), or one "Opening hours" column for the week (Mon-Fri 9:00-17:00; Sat 10-4; Sun closed). Categories and locations: separate several with |, and write a sub-category as Parent > Child.', 'premiumpress-directory' ) . '</p></details>';
 		echo '<form method="post" action="' . esc_url( $post_url ) . '" enctype="multipart/form-data"><input type="hidden" name="action" value="' . esc_attr( self::A_IMPORT ) . '">';
 		wp_nonce_field( self::A_IMPORT );
-		echo '<p><label for="ppd-csv">' . esc_html__( 'CSV file', 'premiumpress-directory' ) . '</label><br><input type="file" id="ppd-csv" name="ppd_csv" accept=".csv,text/csv" required></p>';
-		echo '<p><button type="submit" class="button button-primary">' . esc_html__( 'Import', 'premiumpress-directory' ) . '</button></p></form>';
+		echo '<label class="ppd-port-drop" for="ppd-csv"><span class="ppd-port-drop-t">' . esc_html__( 'Choose a CSV file', 'premiumpress-directory' ) . '</span><input type="file" id="ppd-csv" name="ppd_csv" accept=".csv,text/csv" required></label>';
+		echo '<button type="submit" class="ppd-a-btn ppd-a-btn--primary">';
+		PremiumPress_Admin_UI::e_icon( 'upload', 16 );
+		echo ' ' . esc_html__( 'Upload and add listings', 'premiumpress-directory' ) . '</button></form></section></div>';
 		echo '</div>';
+		PremiumPress_Admin_UI::close();
 	}
 
 	/** @param array<string, mixed> $report */

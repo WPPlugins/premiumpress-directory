@@ -22,6 +22,9 @@ $premiumpress_meta    = static function ( $key ) use ( $premiumpress_id ) {
 };
 $premiumpress_term    = static function ( $tax ) use ( $premiumpress_id ) {
 	$t = $premiumpress_id ? get_the_terms( $premiumpress_id, $tax ) : false;
+	if ( ! $premiumpress_id && PremiumPress_Post_Types::TAX_LOCATION === $tax ) {
+		return PremiumPress_Wizard::home_place(); // New listings start in the town picked in setup.
+	}
 	return is_array( $t ) && $t ? (int) $t[0]->term_id : 0;
 };
 $premiumpress_images  = $premiumpress_id ? PremiumPress_Listing::image_ids( $premiumpress_id ) : array();
@@ -99,10 +102,30 @@ $premiumpress_terms   = PremiumPress_Settings::get()['terms_page'];
 						$premiumpress_fid   = $premiumpress_uid . '-f-' . $premiumpress_key;
 						$premiumpress_type  = (string) ( $premiumpress_field['type'] ?? 'text' );
 						$premiumpress_label = (string) $premiumpress_field['label'] . ( ! empty( $premiumpress_field['money'] ) ? ' (' . PremiumPress_Profiles::currency_symbol() . ')' : '' );
+						$premiumpress_req   = ! empty( $premiumpress_field['required'] );
 						?>
-						<?php if ( 'checkbox' === $premiumpress_type ) : ?>
+						<?php if ( 'title' === $premiumpress_type ) : ?>
+							<h3 class="ppd-form__caption ppd-form__field--wide"><?php echo esc_html( $premiumpress_label ); ?></h3>
+						<?php elseif ( 'radio' === $premiumpress_type ) : ?>
 							<fieldset class="ppd-form__field ppd-form__field--wide">
-								<legend><?php echo esc_html( $premiumpress_label ); ?></legend>
+								<legend><?php echo esc_html( $premiumpress_label ); ?><?php echo $premiumpress_req ? ' <span class="ppd-req" aria-hidden="true">*</span>' : ''; ?></legend>
+								<div class="ppd-form__checks">
+									<?php foreach ( (array) $premiumpress_field['options'] as $premiumpress_opt ) : ?>
+										<label><input type="radio" name="ppd_f[<?php echo esc_attr( $premiumpress_key ); ?>]" value="<?php echo esc_attr( $premiumpress_opt ); ?>" <?php checked( $premiumpress_opt, $premiumpress_value ); ?><?php echo $premiumpress_req ? ' required' : ''; ?>> <?php echo esc_html( $premiumpress_opt ); ?></label>
+									<?php endforeach; ?>
+								</div>
+							</fieldset>
+						<?php elseif ( 'textarea' === $premiumpress_type ) : ?>
+							<p class="ppd-form__field ppd-form__field--wide">
+								<label for="<?php echo esc_attr( $premiumpress_fid ); ?>"><?php echo esc_html( $premiumpress_label ); ?><?php echo $premiumpress_req ? ' <span class="ppd-req" aria-hidden="true">*</span>' : ''; ?></label>
+								<textarea id="<?php echo esc_attr( $premiumpress_fid ); ?>" name="ppd_f[<?php echo esc_attr( $premiumpress_key ); ?>]" rows="4"<?php echo $premiumpress_req ? ' required' : ''; ?>><?php echo esc_textarea( $premiumpress_value ); ?></textarea>
+								<?php if ( ! empty( $premiumpress_field['help'] ) ) : ?>
+									<span class="ppd-form__help"><?php echo esc_html( (string) $premiumpress_field['help'] ); ?></span>
+								<?php endif; ?>
+							</p>
+						<?php elseif ( 'checkbox' === $premiumpress_type ) : ?>
+							<fieldset class="ppd-form__field ppd-form__field--wide">
+								<legend><?php echo esc_html( $premiumpress_label ); ?><?php echo $premiumpress_req ? ' <span class="ppd-req" aria-hidden="true">*</span>' : ''; ?></legend>
 								<div class="ppd-form__checks">
 									<?php foreach ( (array) $premiumpress_field['options'] as $premiumpress_opt ) : ?>
 										<label><input type="checkbox" name="ppd_f[<?php echo esc_attr( $premiumpress_key ); ?>][]" value="<?php echo esc_attr( $premiumpress_opt ); ?>" <?php checked( in_array( $premiumpress_opt, array_map( 'trim', explode( ',', $premiumpress_value ) ), true ) ); ?>> <?php echo esc_html( $premiumpress_opt ); ?></label>
@@ -111,8 +134,8 @@ $premiumpress_terms   = PremiumPress_Settings::get()['terms_page'];
 							</fieldset>
 						<?php elseif ( 'select' === $premiumpress_type ) : ?>
 							<p class="ppd-form__field">
-								<label for="<?php echo esc_attr( $premiumpress_fid ); ?>"><?php echo esc_html( $premiumpress_label ); ?></label>
-								<select id="<?php echo esc_attr( $premiumpress_fid ); ?>" name="ppd_f[<?php echo esc_attr( $premiumpress_key ); ?>]">
+								<label for="<?php echo esc_attr( $premiumpress_fid ); ?>"><?php echo esc_html( $premiumpress_label ); ?><?php echo $premiumpress_req ? ' <span class="ppd-req" aria-hidden="true">*</span>' : ''; ?></label>
+								<select id="<?php echo esc_attr( $premiumpress_fid ); ?>" name="ppd_f[<?php echo esc_attr( $premiumpress_key ); ?>]"<?php echo $premiumpress_req ? ' required' : ''; ?>>
 									<option value=""><?php esc_html_e( '— Choose —', 'premiumpress-directory' ); ?></option>
 									<?php foreach ( (array) $premiumpress_field['options'] as $premiumpress_opt ) : ?>
 										<option value="<?php echo esc_attr( $premiumpress_opt ); ?>" <?php selected( $premiumpress_opt, $premiumpress_value ); ?>><?php echo esc_html( $premiumpress_opt ); ?></option>
@@ -121,8 +144,8 @@ $premiumpress_terms   = PremiumPress_Settings::get()['terms_page'];
 							</p>
 						<?php else : ?>
 							<p class="ppd-form__field">
-								<label for="<?php echo esc_attr( $premiumpress_fid ); ?>"><?php echo esc_html( $premiumpress_label ); ?></label>
-								<input type="<?php echo 'number' === $premiumpress_type ? 'number' : 'text'; ?>" id="<?php echo esc_attr( $premiumpress_fid ); ?>" name="ppd_f[<?php echo esc_attr( $premiumpress_key ); ?>]" value="<?php echo esc_attr( $premiumpress_value ); ?>"<?php echo 'number' === $premiumpress_type ? ' min="0" step="any"' : ''; ?>>
+								<label for="<?php echo esc_attr( $premiumpress_fid ); ?>"><?php echo esc_html( $premiumpress_label ); ?><?php echo $premiumpress_req ? ' <span class="ppd-req" aria-hidden="true">*</span>' : ''; ?></label>
+								<input type="<?php echo esc_attr( in_array( $premiumpress_type, array( 'number', 'url', 'date' ), true ) ? $premiumpress_type : 'text' ); ?>" id="<?php echo esc_attr( $premiumpress_fid ); ?>" name="ppd_f[<?php echo esc_attr( $premiumpress_key ); ?>]" value="<?php echo esc_attr( $premiumpress_value ); ?>"<?php echo 'number' === $premiumpress_type ? ' min="0" step="any"' : ''; ?><?php echo $premiumpress_req ? ' required' : ''; ?>>
 								<?php if ( ! empty( $premiumpress_field['help'] ) ) : ?>
 									<span class="ppd-form__help"><?php echo esc_html( (string) $premiumpress_field['help'] ); ?></span>
 								<?php endif; ?>

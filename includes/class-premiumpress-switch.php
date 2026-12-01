@@ -618,7 +618,7 @@ final class PremiumPress_Switch {
 		if ( ! $rows ) {
 			return;
 		}
-		echo '<h2>' . esc_html__( 'Switch from another plugin', 'premiumpress-directory' ) . '</h2>';
+		echo '<section class="ppd-a-card ppd-a-pad ppd-port-switch"><h2 class="ppd-a-h2">' . esc_html__( 'Move from another directory plugin', 'premiumpress-directory' ) . '</h2>';
 		echo '<p>' . esc_html__( 'Listings from these directory plugins were found on this site. Copy them in with their categories, contact details, map position, opening hours, photos and reviews. The other plugin\'s data is not changed, and each listing is copied only once, so you can run this again later.', 'premiumpress-directory' ) . '</p>';
 		echo '<table class="widefat striped ppd-switch"><tbody>';
 		foreach ( $rows as $key => $c ) {
@@ -635,7 +635,7 @@ final class PremiumPress_Switch {
 			if ( $c['left'] > 0 ) {
 				echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="' . esc_attr( self::ACTION ) . '"><input type="hidden" name="source" value="' . esc_attr( $key ) . '">';
 				wp_nonce_field( self::ACTION );
-				echo '<button type="submit" class="button button-primary" data-ppd-run="' . esc_attr( self::ACTION ) . '" data-source="' . esc_attr( $key ) . '" data-nonce="' . esc_attr( wp_create_nonce( self::ACTION ) ) . '">';
+				echo '<button type="submit" class="ppd-a-btn ppd-a-btn--primary" data-ppd-run="' . esc_attr( self::ACTION ) . '" data-source="' . esc_attr( $key ) . '" data-nonce="' . esc_attr( wp_create_nonce( self::ACTION ) ) . '">';
 				/* translators: %s: plugin name */
 				echo esc_html( sprintf( __( 'Copy from %s', 'premiumpress-directory' ), $c['name'] ) ) . '</button> <span class="ppd-run-status" role="status"></span></form>';
 			} else {
@@ -643,7 +643,7 @@ final class PremiumPress_Switch {
 			}
 			echo '</td></tr>';
 		}
-		echo '</tbody></table>';
+		echo '</tbody></table></section>';
 	}
 
 	private static function source_from_request(): string {

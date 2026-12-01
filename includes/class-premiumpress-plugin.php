@@ -30,13 +30,23 @@ final class PremiumPress_Plugin {
 	public function boot(): void {
 		if ( PremiumPress_Compat::theme_active() ) {
 			PremiumPress_Compat::register_paused_notice();
+			// The theme now runs the site: give it this site's custom field list, once.
+			add_action( 'admin_init', array( 'PremiumPress_Fields', 'hand_to_theme' ) );
 			return;
 		}
 
 		( new PremiumPress_Post_Types() )->register();
 		( new PremiumPress_Meta() )->register();
 		( new PremiumPress_Settings() )->register();
+		if ( is_admin() ) {
+			( new PremiumPress_Admin_UI() )->register();
+			( new PremiumPress_Admin_Listings() )->register();
+			( new PremiumPress_Fields() )->register();
+			( new PremiumPress_Admin_Editor() )->register();
+			( new PremiumPress_Admin_Reviews() )->register();
+		}
 		( new PremiumPress_Frontend() )->register();
+		( new PremiumPress_Design() )->register();
 		( new PremiumPress_Listings_Grid() )->register();
 		( new PremiumPress_Geo() )->register();
 		( new PremiumPress_Map() )->register();

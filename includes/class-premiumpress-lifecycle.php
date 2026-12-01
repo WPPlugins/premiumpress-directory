@@ -3,9 +3,8 @@
  * Listing lifecycle: expiry and renewal, the "Featured" flag, and the admin
  * signals (pending-count bubble, list columns).
  *
- * Storage matches the PremiumPress themes: expiry is a unix time in
- * `ppt_listing_plan_expires`, `ppt_listing_expired` = '1' marks one that has
- * lapsed, and `featured` = '1' marks a featured item.
+ * Expiry and the featured flag are stored with the listing, in the same format
+ * as the PremiumPress themes, so they carry over.
  *
  * @package PremiumPress
  */
@@ -32,6 +31,7 @@ final class PremiumPress_Lifecycle {
 		add_filter( 'manage_' . PremiumPress_Post_Types::TYPE . '_posts_columns', array( $this, 'columns' ) );
 		add_action( 'manage_' . PremiumPress_Post_Types::TYPE . '_posts_custom_column', array( $this, 'column' ), 10, 2 );
 		add_filter( 'posts_clauses', array( $this, 'featured_first' ), 20, 2 );
+		add_action( 'before_delete_post', array( $this, 'delete_photos' ) );
 	}
 
 	/**
@@ -111,10 +111,12 @@ final class PremiumPress_Lifecycle {
 		} else {
 			delete_post_meta( $post_id, self::EXPIRES_META );
 		}
+		// With approval on, a member's renewed item is checked again before it shows.
+		$check = PremiumPress_Settings::get()['moderate'] && ! current_user_can( 'publish_posts' );
 		wp_update_post(
 			array(
 				'ID'          => $post_id,
-				'post_status' => 'publish',
+				'post_status' => $check ? 'pending' : 'publish',
 			)
 		);
 	}
@@ -213,6 +215,10 @@ final class PremiumPress_Lifecycle {
 		if ( ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) || wp_is_post_revision( $post_id ) || ! current_user_can( 'edit_post', $post_id ) ) {
 			return;
 		}
+		// Featured and the expiry date are the site's decision, not the author's.
+		if ( ! current_user_can( 'edit_others_posts' ) ) {
+			return;
+		}
 		if ( ! empty( $_POST['ppd_featured'] ) ) {
 			update_post_meta( $post_id, self::FEATURED_META, '1' );
 		} else {
@@ -233,6 +239,32 @@ final class PremiumPress_Lifecycle {
 			}
 		} elseif ( '' === $date ) {
 			delete_post_meta( $post_id, self::EXPIRES_META );
+		}
+	}
+
+	/**
+	 * When a listing is deleted for good (not just moved to the bin), delete the
+	 * photos that belong to it, so removed listings don't leave files behind.
+	 *
+	 * @param int $post_id
+	 */
+	public function delete_photos( $post_id ): void {
+		$post_id = (int) $post_id;
+		if ( PremiumPress_Post_Types::TYPE !== get_post_type( $post_id ) ) {
+			return;
+		}
+		$ids = get_posts(
+			array(
+				'post_type'      => 'attachment',
+				'post_status'    => 'any',
+				'post_parent'    => $post_id,
+				'posts_per_page' => 50,
+				'fields'         => 'ids',
+				'no_found_rows'  => true,
+			)
+		);
+		foreach ( $ids as $aid ) {
+			wp_delete_attachment( (int) $aid, true );
 		}
 	}
 

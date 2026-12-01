@@ -4,7 +4,7 @@ Tags: directory, business directory, listings, map, reviews
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.0.1
+Stable tag: 1.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -14,41 +14,91 @@ Build a local business directory with search, maps, reviews, opening hours and f
 
 PremiumPress Directory turns any WordPress site into a local business directory. Add listings yourself or let businesses submit their own, and give visitors a search with a map, distances and reviews.
 
+🧩 [Plugin page](https://www.premiumpress.com/plugin/premiumpress-directory/) | 🎨 [Directory theme](https://www.premiumpress.com/wordpress-directory-theme/) | 🛠️ [Setup help](https://www.premiumpress.com/wordpress-theme-installation/) | ✉️ [Contact us](https://www.premiumpress.com/contact/)
+
 It works with any theme, block or classic, and looks at home in both: it uses your theme's fonts and colours instead of bringing its own.
 
 = What you get, free =
 
+= 📍 Listings =
+
+Everything a business listing needs, ready to fill in.
+
 * **Listings** with categories, tags and locations, photos, contact details, address and opening hours ("Open now" is worked out for you).
 * **Business details**: price range, payment methods, parking, accessibility, Wi-Fi, appointments and languages spoken.
+* **Listing expiry** with renewal reminders, and a **Featured** flag that lists items first.
+
+= 🔎 Search and maps =
+
+Help visitors find what's near them.
+
 * **Search** by keyword, category, location, or distance from a place or the visitor's own location, with a results map and a sort menu (nearest, newest, name, highest rated).
 * **Maps** on every listing with a "Get directions" link, and a drag-the-pin location picker for admins and on the "Add a listing" form. Maps use OpenStreetMap, so there is no API key to set up. They stay off until you turn them on in Settings, because the map images load from OpenStreetMap's servers.
+
+= 👥 For your members =
+
+Let businesses add and look after their own listings.
+
 * **Front-end submission**: members add and edit their own listings, with moderation, photo uploads and an optional terms checkbox.
 * **My listings**: members see their listings' status, and can edit, renew or delete them. Their saved favourites appear here too.
-* **Star reviews**, with the average shown on the listing. Listing owners can post one public reply under each review, and the reviewer is told by email.
 * **Favourites**, **Report this listing** (with a Reports screen for admins) and a **contact-the-owner** form.
+
+= ⭐ Reviews and contact =
+
+Let visitors rate businesses and get in touch.
+
+* **Star reviews**, with the average shown on the listing. Listing owners can post one public reply under each review, and the reviewer is told by email.
 * **Email notifications** for new submissions, approvals, rejections and expiry.
-* **Listing expiry** with renewal reminders, and a **Featured** flag that lists items first.
+
+= ⚙️ Running your directory =
+
+Safe, fast and easy for Google to read.
+
 * **Spam protection** on every public form, with no puzzles and no third-party services.
 * **Google-friendly listing pages** with LocalBusiness structured data (address, map position, opening hours, ratings).
-* **Import and export**: download every listing as a CSV file, edit it in a spreadsheet and import it back, or bring in listings from any CSV file, with photos fetched from their web addresses.
-* **Switch from another plugin**: copy your listings from Directorist, GeoDirectory or Business Directory Plugin, with their categories, contact details, map position, opening hours, photos and reviews.
-* **Setup wizard and sample content**: six example listings with photos and real map positions, removable in one click.
 * **Blocks** for search, listing grids, the submission form and My listings, plus matching shortcodes for classic sites.
 * **Lightweight**: nothing loads on pages that don't use it. The map library is bundled; no code comes from outside servers.
 
+= 📦 Getting started =
+
+Up and running in minutes, with your old listings brought across.
+
+* **Setup wizard and sample content**: six example listings with photos and real map positions, removable in one click.
+* **Import and export**: download every listing as a CSV file, edit it in a spreadsheet and import it back, or bring in listings from any CSV file, with photos fetched from their web addresses.
+* **Switch from another plugin**: copy your listings from Directorist, GeoDirectory or Business Directory Plugin, with their categories, contact details, map position, opening hours, photos and reviews.
+
 = Need more? =
 
-The plugin is complete on its own. When you want more, the **PremiumPress Directory theme** adds ready-made homepage designs, paid and featured listing packages with payment gateways, unlimited custom fields, Country › City › Area locations, search filters and saved-search alerts, Google Maps and Mapbox, member messaging and dashboards, and an AI site generator.
+The plugin is complete on its own. When you want more, the **PremiumPress Directory theme** adds ready-made homepage designs, paid and featured listing packages with [payment gateways](https://www.premiumpress.com/plugins/), unlimited custom fields, Country › City › Area locations, search filters and saved-search alerts, Google Maps and Mapbox, member messaging and dashboards, and an AI site generator.
 
 It stores listings exactly the way this plugin does. Activate the theme and your listings, reviews and favourites are already there, with nothing to import. [See the Directory theme](https://www.premiumpress.com/wordpress-directory-theme/).
 
 == Installation ==
 
+= 🚀 Install in 3 steps =
+
 1. Install the plugin from **Plugins › Add New** and activate it.
 2. The setup wizard opens. Choose a few basics, add the sample content if you like, and you're done.
 3. Your directory, "Add a listing" and "My listings" pages are created for you. Add them to your site's menu.
 
-To let visitors create accounts and submit listings, turn on **Settings › General › Anyone can register**.
+= 🧭 After you install =
+
+* 📋 **Menu**: add your directory, "Add a listing" and "My listings" pages to your site's menu.
+* 👥 **Let visitors submit listings**: turn on **Settings › General › Anyone can register**. Visitors can submit listings once they have an account. With moderation on (the default), new listings wait for your approval.
+* 🗺️ **Maps**: maps stay off until you turn them on in **Settings › Maps**. They use OpenStreetMap, so there is no API key to set up.
+* 📍 **Address lookup**: turn on **Settings › Address lookup** to find the map position of a listing from its address.
+
+= 🔁 Moving from another plugin =
+
+Go to **Directory › Import / Export**. If listings from Directorist, GeoDirectory or Business Directory Plugin are on your site, a "Switch from another plugin" section appears with a button for each. Your listings are copied with their categories, contact details, map position, opening hours, photos and reviews. The other plugin's data is left as it is, and each listing is copied only once. It works whether the other plugin is still active or switched off.
+
+= 📄 Importing from a spreadsheet =
+
+Save the spreadsheet as CSV and import it from **Directory › Import / Export**. Only a "Title" (or "Name") column is needed; the screen lists every column you can use. To update listings in bulk, export them first, edit the file and import it back. With **Settings › Address lookup** on, imported listings that have an address but no map position get one afterwards, one address a second as the lookup service asks.
+
+= 🧹 Removing the sample listings =
+
+Go to **Directory › Settings** and press **Remove sample content**. It removes the samples, their photos, and any categories they added that you haven't used.
 
 == Frequently Asked Questions ==
 
@@ -59,22 +109,6 @@ Yes. It is tested with block themes (such as Twenty Twenty-Five) and classic the
 = Do I need a Google Maps API key? =
 
 No. Maps use OpenStreetMap, which needs no key.
-
-= Can visitors submit listings? =
-
-Yes, once they have an account. Put the "Add a listing" page in your menu. With moderation on (the default), new listings wait for your approval.
-
-= Can I move my listings from another directory plugin? =
-
-Yes. Go to **Directory › Import / Export**. If listings from Directorist, GeoDirectory or Business Directory Plugin are on your site, a "Switch from another plugin" section appears with a button for each. Your listings are copied with their categories, contact details, map position, opening hours, photos and reviews. The other plugin's data is left as it is, and each listing is copied only once. It works whether the other plugin is still active or switched off.
-
-= Can I import listings from a spreadsheet? =
-
-Yes. Save the spreadsheet as CSV and import it from **Directory › Import / Export**. Only a "Title" (or "Name") column is needed; the screen lists every column you can use. To update listings in bulk, export them first, edit the file and import it back. With **Settings › Address lookup** on, imported listings that have an address but no map position get one afterwards, one address a second as the lookup service asks.
-
-= How do I remove the sample listings? =
-
-Go to **Directory › Settings** and press **Remove sample content**. It removes the samples, their photos, and any categories they added that you haven't used.
 
 = Can I change how listings look? =
 
@@ -113,17 +147,30 @@ The plugin uses these services only as described here.
 
 * [Leaflet](https://leafletjs.com/) 1.9.4 (BSD 2-Clause), bundled for maps. Its licence is in `assets/vendor/leaflet/LICENSE`.
 * The sample photos in `assets/sample/` were made for this plugin and are released under the same licence as the plugin (GPLv2 or later).
+* Fonts: [Inter](https://rsms.me/inter/) and [Plus Jakarta Sans](https://github.com/tokotype/PlusJakartaSans), bundled in `assets/fonts/` under the SIL Open Font License 1.1 (see `assets/fonts/OFL.txt`). They load from the plugin, never from another website.
+* The niche icons in `assets/niches/` were made for this plugin and are released under the same licence as the plugin (GPLv2 or later).
+* The design pictures in `assets/designs/` are screenshots of PremiumPress's own designs and are released under the same licence as the plugin (GPLv2 or later).
 
 == Screenshots ==
 
-1. Search with a map, distances and a sort menu.
-2. A listing page: photos, details, contact, opening hours, map and reviews.
-3. The "Add a listing" form.
-4. My listings.
-5. The setup wizard.
-6. Editing a listing in the admin, with the drag-the-pin map.
+1. What you get, free.
+2. Search with a map, distances and a sort menu.
+3. A listing page: photos, details, contact, opening hours, map and reviews.
+4. The "Add a listing" form.
+5. My listings.
+6. The setup wizard.
+7. Editing a listing in the admin, with the drag-the-pin map.
 
 == Changelog ==
+
+= 1.1.0 =
+* New: a setup wizard that starts from your kind of directory and your area, adds matching categories, and lets you keep or remove the sample listings.
+* New: a Design section. Pick a ready-made look, then set your logo, brand colours, fonts and browser icon on one Brand page with a live preview.
+* New: a fresh listing page design and a listings page that works with any theme.
+* New: a clear setup box at the top of the overview, which moves to the side once you close it.
+* Improved: the admin screens have a cleaner look, with a settings search and a dark mode.
+* Improved: the Reports screen shows each report as a card, with one-click "Take offline" and "Dismiss".
+* Improved: clearer Pages and sample content, Import / Export and Upgrade screens.
 
 = 1.0.1 =
 * New: listing owners can reply to reviews. The reply shows under the review, and the reviewer is told by email.
@@ -137,6 +184,9 @@ The plugin uses these services only as described here.
 * First release.
 
 == Upgrade Notice ==
+
+= 1.1.0 =
+A new setup wizard, a Design section with a Brand page, a fresh listing page design and a cleaner admin.
 
 = 1.0.1 =
 Owner replies to reviews, CSV import and export, and copying listings from Directorist, GeoDirectory or Business Directory Plugin.

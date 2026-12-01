@@ -54,7 +54,9 @@ final class PremiumPress_Search {
 	/**
 	 * The visitor's search, read from the query string and cleaned.
 	 *
-	 * @return array{q:string, cat:string, loc:string, near:string, lat:?float, lng:?float, radius:int, sort:string, page:int}
+	 * On a category, location or tag page, that term is the starting filter.
+	 *
+	 * @return array{q:string, cat:string, loc:string, tag:string, near:string, lat:?float, lng:?float, radius:int, sort:string, page:int}
 	 */
 	public static function request(): array {
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- a public, read-only search form.
@@ -76,9 +78,29 @@ final class PremiumPress_Search {
 			'radius' => in_array( $radius, self::RADII, true ) ? $radius : 25,
 			'sort'   => isset( $get['pp_sort'] ) && in_array( $get['pp_sort'], array( 'nearest', 'newest', 'title', 'rating' ), true ) ? (string) $get['pp_sort'] : '',
 			'page'   => isset( $get[ self::PAGE_VAR ] ) ? max( 1, absint( $get[ self::PAGE_VAR ] ) ) : 1,
+			'tag'    => '',
 		);
 		// phpcs:enable
+		$term = self::archive_term();
+		if ( $term ) {
+			if ( PremiumPress_Post_Types::TAX_CATEGORY === $term->taxonomy && ! isset( $get['pp_cat'] ) ) {
+				$out['cat'] = $term->slug;
+			} elseif ( PremiumPress_Post_Types::TAX_LOCATION === $term->taxonomy && ! isset( $get['pp_loc'] ) ) {
+				$out['loc'] = $term->slug;
+			} elseif ( PremiumPress_Post_Types::TAX_TAG === $term->taxonomy ) {
+				$out['tag'] = $term->slug;
+			}
+		}
 		return $out;
+	}
+
+	/** The category, location or tag whose page this is, if any. */
+	public static function archive_term(): ?WP_Term {
+		if ( ! is_tax( array( PremiumPress_Post_Types::TAX_CATEGORY, PremiumPress_Post_Types::TAX_LOCATION, PremiumPress_Post_Types::TAX_TAG ) ) ) {
+			return null;
+		}
+		$t = get_queried_object();
+		return $t instanceof WP_Term ? $t : null;
 	}
 
 	/** @param array<string, mixed> $atts */
@@ -100,7 +122,7 @@ final class PremiumPress_Search {
 				'lng' => $r['lng'],
 			);
 		} elseif ( $places && '' !== $r['near'] && PremiumPress_Geo::lookup_enabled() ) {
-			$found = PremiumPress_Geo::geocode( $r['near'] );
+			$found = PremiumPress_Geo::geocode_for_visitor( $r['near'] );
 			if ( $found ) {
 				$origin = $found;
 			} else {
@@ -161,6 +183,13 @@ final class PremiumPress_Search {
 				'taxonomy' => PremiumPress_Post_Types::TAX_LOCATION,
 				'field'    => 'slug',
 				'terms'    => $r['loc'],
+			);
+		}
+		if ( '' !== $r['tag'] ) {
+			$tax[] = array(
+				'taxonomy' => PremiumPress_Post_Types::TAX_TAG,
+				'field'    => 'slug',
+				'terms'    => $r['tag'],
 			);
 		}
 		if ( $tax ) {
@@ -230,6 +259,12 @@ final class PremiumPress_Search {
 		$uid     = wp_unique_id( 'ppd-s-' );
 		$lookup  = $places && PremiumPress_Geo::lookup_enabled();
 		$action  = remove_query_arg( array( 'pp_q', 'pp_cat', 'pp_loc', 'pp_near', 'pp_lat', 'pp_lng', 'pp_radius', 'pp_sort', self::PAGE_VAR ) );
+		// On a category or location page, a new search goes to the main directory
+		// page (the term is already picked in the form), so filters never clash.
+		$dir = self::archive_term() ? PremiumPress_Pages::url( 'directory' ) : '';
+		if ( '' !== $dir ) {
+			$action = $dir;
+		}
 		$units   = 'mi' === PremiumPress_Geo::units() ? __( 'miles', 'premiumpress-directory' ) : __( 'km', 'premiumpress-directory' );
 		$has_geo = null !== $r['lat'];
 
@@ -281,7 +316,7 @@ final class PremiumPress_Search {
 
 			<div class="ppd-search__actions">
 				<button type="submit" class="ppd-button wp-element-button"><?php esc_html_e( 'Search', 'premiumpress-directory' ); ?></button>
-				<?php if ( '' !== $r['q'] || '' !== $r['cat'] || '' !== $r['loc'] || '' !== $r['near'] || $has_geo ) : ?>
+				<?php if ( '' === $dir && ( '' !== $r['q'] || '' !== $r['cat'] || '' !== $r['loc'] || '' !== $r['near'] || $has_geo ) ) : ?>
 					<a class="ppd-search__reset" href="<?php echo esc_url( $action ); ?>"><?php esc_html_e( 'Clear', 'premiumpress-directory' ); ?></a>
 				<?php endif; ?>
 			</div>

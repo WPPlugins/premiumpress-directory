@@ -44,6 +44,35 @@
 			} );
 	} );
 
+	// Listing page: Share (the phone's share sheet, or copy the link) and Report.
+	document.addEventListener( 'click', function ( e ) {
+		if ( ! e.target.closest ) {
+			return;
+		}
+		var share = e.target.closest( '[data-ppd-share]' );
+		if ( share ) {
+			var url = share.getAttribute( 'data-url' );
+			if ( navigator.share ) {
+				navigator.share( { title: share.getAttribute( 'data-title' ), url: url } ).catch( function () {} );
+			} else if ( navigator.clipboard ) {
+				navigator.clipboard.writeText( url ).then( function () {
+					var label = share.querySelector( 'span' );
+					var was = label.textContent;
+					label.textContent = share.getAttribute( 'data-done' );
+					setTimeout( function () {
+						label.textContent = was;
+					}, 2000 );
+				} );
+			}
+			return;
+		}
+		var report = e.target.closest( '[data-ppd-open-report]' );
+		var box = report ? document.getElementById( 'ppd-report' ) : null;
+		if ( box ) {
+			box.open = true;
+		}
+	} );
+
 	document.addEventListener( 'click', function ( e ) {
 		var link = e.target.closest ? e.target.closest( '[data-ppd-confirm]' ) : null;
 		if ( link && ! window.confirm( link.getAttribute( 'data-ppd-confirm' ) ) ) {
