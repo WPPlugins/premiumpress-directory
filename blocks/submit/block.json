@@ -1,0 +1,14 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "premiumpress/submit",
+	"title": "Add Listing Form",
+	"category": "widgets",
+	"icon": "plus-alt",
+	"description": "The form members use to add or edit their own listing.",
+	"keywords": [ "directory", "submit", "add listing", "form" ],
+	"textdomain": "premiumpress-directory",
+	"supports": { "html": false, "multiple": false },
+	"editorScript": "file:./index.js",
+	"style": "premiumpress-frontend"
+}

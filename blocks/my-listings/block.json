@@ -1,0 +1,14 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "premiumpress/my-listings",
+	"title": "My Listings",
+	"category": "widgets",
+	"icon": "id",
+	"description": "A member's own listings with edit, renew and delete, plus their saved favourites.",
+	"keywords": [ "directory", "account", "dashboard", "favourites" ],
+	"textdomain": "premiumpress-directory",
+	"supports": { "html": false, "multiple": false },
+	"editorScript": "file:./index.js",
+	"style": "premiumpress-frontend"
+}
